@@ -98,7 +98,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--dim)}
       <option value="10">Bunt</option>
     </select>
     <label for="bright">Helligkeit: <span id="bv">100</span>&nbsp;%</label>
-    <input type="range" id="bright" min="1" max="99" value="99">
+    <input type="range" id="bright" min="1" max="10" value="10">
     <label>Effekt</label>
     <div class="grid" id="effects"></div>
     <label for="speed">Tempo bei Effekten: <span id="sv">2,0</span> s</label>
@@ -116,14 +116,14 @@ details summary{cursor:pointer;font-weight:700;color:var(--dim)}
   <section class="card">
     <details>
       <summary>Für Bastler: eigener Befehl &amp; Protokoll</summary>
-      <label for="raw">Befehl ohne Zähler, z.&nbsp;B. <code>PW1</code> oder <code>PT1110500005000</code></label>
+      <label for="raw">Befehl ohne Zähler, z.&nbsp;B. <code>PW1</code> oder <code>PT1111099910999</code> (Helligkeit 00–10)</label>
       <div class="row"><input id="raw" autocomplete="off" spellcheck="false" style="flex:3 1 200px"><button class="ctl" id="sendRaw" disabled style="flex:1 1 90px">Senden</button></div>
       <label>Protokoll (AK = ok, NA = abgelehnt)</label>
       <div id="log" role="log"></div>
     </details>
   </section>
 
-  <p class="small">Inoffiziell. Das Protokoll stammt aus dem Community-Projekt „isparkle-ble“ auf GitHub. Getestet wurde es dort mit anderen iSparkle-Ketten; einzelne Effekte können bei deinem Modell anders aussehen. · Version 6</p>
+  <p class="small">Inoffiziell. Das Protokoll stammt aus dem Community-Projekt „isparkle-ble“ auf GitHub. Getestet wurde es dort mit anderen iSparkle-Ketten; einzelne Effekte können bei deinem Modell anders aussehen. · Version 8</p>
 </main>
 
 <script>
@@ -163,12 +163,12 @@ function enable(on){document.querySelectorAll('.ctl').forEach(b=>b.disabled=!on)
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 
 // restore settings
-try{const s=JSON.parse(localStorage.getItem('lk')||'{}');if(s.bright!=null&&+s.bright<=10)s.bright=99;for(const k of['colour','bright','speed','on1','off1','on2','off2'])if(s[k]!=null)$(k).value=s[k];if(s.effect)effect=s.effect}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('lk')||'{}');if(s.bright!=null&&+s.bright>10)s.bright=10;for(const k of['colour','bright','speed','on1','off1','on2','off2'])if(s[k]!=null)$(k).value=s[k];if(s.effect)effect=s.effect}catch(e){}
 function save(){try{const s={effect};for(const k of['colour','bright','speed','on1','off1','on2','off2'])s[k]=$(k).value;localStorage.setItem('lk',JSON.stringify(s))}catch(e){}}
 {const cols=['#ff5f5f','#5fd38a','#5fa8ff','#ffd35f','#ff7fd1'];const N=12;
   const y=x=>{const t=x/100;return t<.5?(8*(1-2*t)**2+2*46*(2*t)*(1-2*t)+22*(2*t)**2):(22*(1-(2*t-1))**2+2*(-2)*(2*t-1)*(1-(2*t-1))+10*(2*t-1)**2)};
   $('bulbs').innerHTML=Array.from({length:N},(_,i)=>{const x=4+i*(92/(N-1));return `<i style="left:${x}%;top:${y(x)/70*100+2}%;--c:${cols[i%5]};animation-delay:${(i*0.37)%2.6}s"></i>`}).join('')}
-function labels(){document.body.classList.toggle('multi',$('colour').value==='10');$('bv').textContent=Math.round($('bright').value/99*100);$('sv').textContent=(($('speed').value)/10).toFixed(1).replace('.',',');
+function labels(){document.body.classList.toggle('multi',$('colour').value==='10');$('bv').textContent=$('bright').value*10;$('sv').textContent=(($('speed').value)/10).toFixed(1).replace('.',',');
   document.querySelectorAll('.fx').forEach(b=>b.classList.toggle('on',b.dataset.fx===effect))}
 labels();
 
@@ -202,10 +202,10 @@ function ptCommands(){
   switch(effect){
     case 'fade':    return [`PT${col}200${t}00${t}`];
     case 'blink':   return [`PT${col}1${b}${t}00${t}`];
-    case 'breath':  return [`PT${col}1${b}${t}${pad(Math.max(1,Math.round($('bright').value/5)),2)}${t}`];
+    case 'breath':  return [`PT${col}1${b}${t}${pad(Math.max(1,Math.round($('bright').value/4)),2)}${t}`];
     case 'swap':    return [`PT111${b}${t}${b}${t}`,`PT101${b}${t}${b}${t}`];
     case 'swapfade':return [`PT11200${t}00${t}`,`PT10200${t}00${t}`];
-    default:        return [`PT${col}1${b}000${b}000`];
+    default:        return [`PT${col}1${b}999${b}999`];
   }
 }
 function applyLight(){save();labels();document.body.classList.add('lit');return send(ptCommands())}
