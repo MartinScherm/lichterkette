@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lichterkette</title>
+<meta name="theme-color" content="#120d08">
+<style>
+:root{color-scheme:dark;--bg:#120d08;--card:#1e1710;--line:#3a2d1f;--ink:#f6ead8;--dim:#b8a58b;--glow:#ffc867;--glow2:#ff9d3c;--bad:#ff6b5b}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(120% 60% at 50% 0,#2a1c0e,var(--bg) 70%) fixed;color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;padding:16px 16px 40px}
+main{max-width:560px;margin:0 auto;display:grid;gap:14px}
+h1{font-size:34px;line-height:1.05;margin:8px 0 0}
+h2{font-size:17px;margin:0 0 10px}
+p{margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+button{font:inherit;font-weight:600;min-height:46px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:#2b2116;color:var(--ink);cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--glow);outline-offset:2px}
+button.main{background:var(--glow);color:#2a1700;border:0}
+button.on{background:var(--glow2);color:#2a1700;border:0}
+button:disabled{opacity:.45;cursor:not-allowed}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row>button{flex:1 1 120px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+label{display:block;font-size:14px;color:var(--dim);margin:12px 0 4px}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:#14100b;border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 10px;width:100%}
+input[type=range]{padding:0;accent-color:var(--glow)}
+.small{font-size:13px;color:var(--dim)}
+#status{font-weight:600}
+#status.ok{color:var(--glow)}#status.err{color:var(--bad)}
+#log{font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;background:#0c0906;border-radius:10px;padding:10px;height:150px;overflow:auto;white-space:pre-wrap;color:var(--dim)}
+.bulbs{display:flex;justify-content:space-between;padding:6px 4px 0}
+.bulbs i{width:14px;height:14px;border-radius:50%;background:#4a3a28;transition:background .4s,box-shadow .4s}
+.lit .bulbs i{background:var(--glow);box-shadow:0 0 14px 4px #ffc86788}
+details summary{cursor:pointer;font-weight:600}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app">
+  <header>
+    <h1>Lichterkette</h1>
+    <p class="small">Steuerung für iSparkle-Bluetooth-Boxen (NS-BT-LED)</p>
+    <div class="bulbs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  </header>
+
+  <section class="card" id="support" hidden>
+    <h2>Dieser Browser kann kein Bluetooth</h2>
+    <p>Öffne diese Datei am Computer in <b>Chrome</b> oder <b>Edge</b>. Auf dem iPhone geht es nur mit der kostenlosen App <b>Bluefy</b>, weil Safari kein Web-Bluetooth unterstützt.</p>
+  </section>
+
+  <section class="card">
+    <h2>Verbindung</h2>
+    <p id="status">Nicht verbunden</p>
+    <p class="small" style="margin-top:4px">Lichterkette einstecken, dann auf „Verbinden“ tippen und das Gerät auswählen (oft mit dem App-Code im Namen, z.&nbsp;B. „Lodb“). Die alte App bzw. andere Handys vorher trennen – die Box erlaubt nur eine Verbindung.</p>
+    <div class="row" style="margin-top:12px">
+      <button class="main" id="connect">Verbinden</button>
+      <button id="disconnect" disabled>Trennen</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Ein / Aus</h2>
+    <div class="row">
+      <button class="ctl main" id="pOn" disabled>Einschalten</button>
+      <button class="ctl" id="pOff" disabled>Ausschalten</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Licht</h2>
+    <label for="colour">Farbe</label>
+    <select id="colour">
+      <option value="11">Weiß (einfarbige Kette)</option>
+      <option value="10">Bunt (nur bei Mehrfarb-Ketten)</option>
+    </select>
+    <label for="bright">Helligkeit: <span id="bv">10</span> von 10</label>
+    <input type="range" id="bright" min="1" max="10" value="10">
+    <label>Effekt</label>
+    <div class="grid" id="effects"></div>
+    <label for="speed">Tempo bei Effekten: <span id="sv">2,0</span> s</label>
+    <input type="range" id="speed" min="1" max="100" value="20">
+  </section>
+
+  <section class="card">
+    <h2>Zeitplan</h2>
+    <p class="small">Die Box schaltet sich täglich selbst ein und aus. Beim Speichern wird zuerst die Uhr der Box auf die aktuelle Zeit gestellt.</p>
+    <div id="slots"></div>
+  </section>
+
+  <section class="card">
+    <details>
+      <summary>Für Bastler: eigener Befehl &amp; Protokoll</summary>
+      <label for="raw">Befehl ohne Zähler, z.&nbsp;B. <code>PW1</code> oder <code>PT1110500005000</code></label>
+      <div class="row"><input id="raw" autocomplete="off" spellcheck="false" style="flex:3 1 200px"><button class="ctl" id="sendRaw" disabled style="flex:1 1 90px">Senden</button></div>
+      <label>Protokoll (AK = ok, NA = abgelehnt)</label>
+      <div id="log" role="log"></div>
+    </details>
+  </section>
+
+  <p class="small">Inoffiziell. Das Protokoll stammt aus dem Community-Projekt „isparkle-ble“ auf GitHub. Getestet wurde es dort mit anderen iSparkle-Ketten; einzelne Effekte können bei deinem Modell anders aussehen.</p>
+</main>
+
+<script>
+{
+const SVC='6e400001-b5a3-f393-e0a9-e50e24dcca9e', TX='6e400002-b5a3-f393-e0a9-e50e24dcca9e', RX='6e400003-b5a3-f393-e0a9-e50e24dcca9e';
+const $=id=>document.getElementById(id);
+const enc=new TextEncoder(), dec=new TextDecoder();
+let dev=null, tx=null, counter=0, queue=Promise.resolve(), effect='solid';
+const pad=(n,l)=>String(n).padStart(l,'0');
+
+const EFFECTS=[
+  {id:'solid',name:'Dauerlicht'},
+  {id:'fade',name:'Sanftes Pulsieren'},
+  {id:'blink',name:'Blinken'},
+  {id:'breath',name:'Atmen (hell/dunkel)'}
+];
+$('effects').innerHTML=EFFECTS.map(e=>`<button class="ctl fx" data-fx="${e.id}" disabled>${e.name}</button>`).join('');
+
+const SLOTS=[{n:1,set:1,clr:2,on:'17:00',off:'23:00'},{n:2,set:3,clr:4,on:'06:30',off:'08:00'}];
+$('slots').innerHTML=SLOTS.map(s=>`
+  <label>Zeitplan ${s.n}</label>
+  <div class="row">
+    <input type="time" id="on${s.n}" value="${s.on}" aria-label="Zeitplan ${s.n} ein" style="flex:1 1 110px">
+    <span class="small">bis</span>
+    <input type="time" id="off${s.n}" value="${s.off}" aria-label="Zeitplan ${s.n} aus" style="flex:1 1 110px">
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button class="ctl" data-sp="${s.n}" disabled>Speichern</button>
+    <button class="ctl" data-spc="${s.n}" disabled>Löschen</button>
+  </div>`).join('');
+
+function log(t){const l=$('log');l.textContent+=t+'\n';l.scrollTop=l.scrollHeight}
+function status(t,c){const s=$('status');s.textContent=t;s.className=c||''}
+function enable(on){document.querySelectorAll('.ctl').forEach(b=>b.disabled=!on);$('connect').disabled=on;$('disconnect').disabled=!on}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+
+// restore settings
+try{const s=JSON.parse(localStorage.getItem('lk')||'{}');for(const k of['colour','bright','speed','on1','off1','on2','off2'])if(s[k]!=null)$(k).value=s[k];if(s.effect)effect=s.effect}catch(e){}
+function save(){try{const s={effect};for(const k of['colour','bright','speed','on1','off1','on2','off2'])s[k]=$(k).value;localStorage.setItem('lk',JSON.stringify(s))}catch(e){}}
+function labels(){$('bv').textContent=$('bright').value;$('sv').textContent=(($('speed').value)/10).toFixed(1).replace('.',',');
+  document.querySelectorAll('.fx').forEach(b=>b.classList.toggle('on',b.dataset.fx===effect))}
+labels();
+
+async function writeRaw(str){
+  const data=enc.encode(str);
+  for(let i=0;i<data.length;i+=20){
+    const part=data.slice(i,i+20);
+    if(tx.writeValueWithoutResponse&&tx.properties.writeWithoutResponse)await tx.writeValueWithoutResponse(part);
+    else await tx.writeValue(part);
+  }
+}
+// Each command: 2-digit counter + type + value. A batch ends with the clear command PT0000000000000.
+function send(cmds){
+  queue=queue.then(async()=>{
+    if(!tx)return;
+    for(const c of [...cmds,'PT0000000000000']){
+      const s=pad(counter%100,2)+c;counter++;
+      log('→ '+s);
+      try{await writeRaw(s)}catch(e){log('Fehler: '+e.message);status('Senden fehlgeschlagen – neu verbinden?','err');return}
+      await wait(150);
+    }
+  });
+  return queue;
+}
+
+function ptCommand(){
+  const col=$('colour').value, b=pad($('bright').value,2), t=pad($('speed').value,3);
+  switch(effect){
+    case 'fade':  return `PT${col}200${t}00${t}`;
+    case 'blink': return `PT${col}1${b}${t}00${t}`;
+    case 'breath':return `PT${col}1${b}${t}${pad(Math.max(1,Math.round($('bright').value/4)),2)}${t}`;
+    default:      return `PT${col}1${b}000${b}000`;
+  }
+}
+function applyLight(){save();labels();document.body.classList.add('lit');return send([ptCommand()])}
+
+$('connect').onclick=async()=>{
+  try{
+    status('Suche …');
+    dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:[SVC]});
+    dev.addEventListener('gattserverdisconnected',()=>{tx=null;enable(false);status('Verbindung getrennt','err');document.body.classList.remove('lit')});
+    status('Verbinde mit '+(dev.name||'Gerät')+' …');
+    const srv=await dev.gatt.connect();
+    const svc=await srv.getPrimaryService(SVC);
+    tx=await svc.getCharacteristic(TX);
+    try{const rx=await svc.getCharacteristic(RX);await rx.startNotifications();rx.addEventListener('characteristicvaluechanged',e=>log('← '+dec.decode(e.target.value)))}catch(e){log('Keine Rückmeldungen verfügbar')}
+    counter=0;enable(true);status('Verbunden mit '+(dev.name||'Gerät'),'ok');log('Verbunden: '+(dev.name||'?'));
+  }catch(e){
+    status(e.name==='NotFoundError'?'Kein Gerät gewählt':'Verbindung fehlgeschlagen: '+e.message,'err');
+    if(e.name==='NotFoundError'&&/service/i.test(e.message))log('Das gewählte Gerät hat nicht den erwarteten Bluetooth-Dienst – vermutlich ein anderes Gerät.');
+  }
+};
+$('disconnect').onclick=()=>{if(dev&&dev.gatt.connected)dev.gatt.disconnect()};
+$('pOn').onclick=()=>{document.body.classList.add('lit');save();send(['PW1',ptCommand()])};
+$('pOff').onclick=()=>{document.body.classList.remove('lit');send(['PW0'])};
+$('effects').onclick=e=>{const b=e.target.closest('.fx');if(!b)return;effect=b.dataset.fx;applyLight()};
+let t;['bright','speed','colour'].forEach(id=>$(id).addEventListener('input',()=>{labels();if(!tx)return save();clearTimeout(t);t=setTimeout(applyLight,350)}));
+['on1','off1','on2','off2'].forEach(id=>$(id).addEventListener('change',save));
+$('slots').onclick=e=>{
+  const b=e.target.closest('button');if(!b)return;
+  const n=+(b.dataset.sp||b.dataset.spc), s=SLOTS[n-1];
+  if(b.dataset.spc){send([`SP${s.clr}00000000`]);return}
+  const d=new Date(), hm=v=>v.replace(':','');
+  const tm=`TM1${d.getFullYear()}${pad(d.getMonth()+1,2)}${pad(d.getDate(),2)}${pad(d.getHours(),2)}${pad(d.getMinutes(),2)}${pad(d.getSeconds(),2)}`;
+  save();send([tm,`SP${s.set}${hm($('on'+n).value)}${hm($('off'+n).value)}`]);
+};
+$('sendRaw').onclick=()=>{const v=$('raw').value.replace(/\s+/g,'').toUpperCase();if(v)send([/^(PW|PT|SP|TM)/.test(v)?v:'PT'+v])};
+
+if(!navigator.bluetooth){$('support').hidden=false;$('connect').disabled=true;status('Bluetooth im Browser nicht verfügbar','err')}
+}
+</script>
+</body>
+</html>
