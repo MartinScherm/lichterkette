@@ -123,7 +123,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--dim)}
     </details>
   </section>
 
-  <p class="small">Inoffiziell. Das Protokoll stammt aus dem Community-Projekt „isparkle-ble“ auf GitHub. Getestet wurde es dort mit anderen iSparkle-Ketten; einzelne Effekte können bei deinem Modell anders aussehen.</p>
+  <p class="small">Inoffiziell. Das Protokoll stammt aus dem Community-Projekt „isparkle-ble“ auf GitHub. Getestet wurde es dort mit anderen iSparkle-Ketten; einzelne Effekte können bei deinem Modell anders aussehen. · Version 6</p>
 </main>
 
 <script>
@@ -176,15 +176,14 @@ async function writeRaw(str){
   const data=enc.encode(str);
   for(let i=0;i<data.length;i+=20){
     const part=data.slice(i,i+20);
-    if(tx.writeValueWithoutResponse&&tx.properties.writeWithoutResponse)await tx.writeValueWithoutResponse(part);
-    else await tx.writeValue(part);
+    const w=(tx.writeValueWithoutResponse&&tx.properties.writeWithoutResponse)?tx.writeValueWithoutResponse(part):tx.writeValue(part);
+    await Promise.race([w,wait(3000).then(()=>{throw new Error('Box antwortet nicht')})]);
   }
 }
-// Each command: 2-digit counter + type + value. A batch of light steps (PT) ends with the
-// all-zero PT that activates them. Sent on its own (after PW/SP/TM) it would store an
-// empty light sequence, so the timer would switch the box on with nothing to show.
+// Each command: 2-digit counter + type + value. Every batch ends with the all-zero PT,
+// which the box needs to carry out the commands (as in the isparkle-ble reference).
 function send(cmds){
-  const list=cmds.some(c=>c.startsWith('PT'))?[...cmds,'PT0000000000000']:cmds;
+  const list=[...cmds,'PT0000000000000'];
   queue=queue.then(async()=>{
     if(!tx)return;
     for(const c of list){
@@ -240,7 +239,8 @@ $('disconnect').onclick=()=>{if(dev&&dev.gatt.connected)dev.gatt.disconnect()};
 $('pOn').onclick=()=>{document.body.classList.add('lit');save();send(['PW1',...ptCommands()])};
 $('pOff').onclick=()=>{document.body.classList.remove('lit');send(['PW0'])};
 $('effects').onclick=e=>{const b=e.target.closest('.fx');if(!b)return;effect=b.dataset.fx;applyLight()};
-let t;['bright','speed','colour'].forEach(id=>$(id).addEventListener('input',()=>{labels();if(!tx)return save();clearTimeout(t);t=setTimeout(applyLight,350)}));
+let t;const onCtl=()=>{labels();if(!tx)return save();clearTimeout(t);t=setTimeout(applyLight,350)};
+['bright','speed','colour'].forEach(id=>{$(id).addEventListener('input',onCtl);$(id).addEventListener('change',onCtl)});
 ['on1','off1','on2','off2'].forEach(id=>$(id).addEventListener('change',save));
 $('slots').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
