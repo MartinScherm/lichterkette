@@ -105,12 +105,12 @@ details summary{cursor:pointer;font-weight:700;color:var(--dim)}
     <input type="range" id="speed" min="1" max="100" value="20">
   </section>
 
+
   <section class="card">
-    <h2>Zeitplan</h2>
-    <p class="small">Die Box schaltet sich täglich selbst ein und aus. Beim Speichern wird zuerst die Uhr der Box auf die aktuelle Zeit gestellt. Die Box muss dafür eingesteckt bleiben – nach einem Stromausfall Uhr und Zeitplan neu speichern.</p>
+    <h2>Zeitplan (Test)</h2>
+    <p class="small">Die Box schaltet sich täglich selbst ein und aus, auch ohne Handy. Sie muss dafür dauerhaft eingesteckt bleiben. Beim Speichern merkt sich die Box zuerst die aktuelle Lichteinstellung (Farbe, Helligkeit, Effekt) und ihre Uhr wird gestellt.</p>
     <div id="slots"></div>
-    <div class="row" style="margin-top:12px"><button class="ctl" id="clock" disabled>Nur Uhr der Box stellen</button></div>
-    <p class="small" id="spStatus" style="margin-top:8px" aria-live="polite"></p>
+    <p class="small" id="spStatus" style="margin-top:10px" aria-live="polite"></p>
   </section>
 
   <section class="card">
@@ -123,7 +123,7 @@ details summary{cursor:pointer;font-weight:700;color:var(--dim)}
     </details>
   </section>
 
-  <p class="small">Inoffiziell. Das Protokoll stammt aus dem Community-Projekt „isparkle-ble“ auf GitHub. Getestet wurde es dort mit anderen iSparkle-Ketten; einzelne Effekte können bei deinem Modell anders aussehen. · Version 8</p>
+  <p class="small">Inoffiziell. Das Protokoll stammt aus dem Community-Projekt „isparkle-ble“ auf GitHub. Getestet wurde es dort mit anderen iSparkle-Ketten; einzelne Effekte können bei deinem Modell anders aussehen. · Version 10</p>
 </main>
 
 <script>
@@ -142,8 +142,6 @@ const EFFECTS=[
   {id:'swap',name:'Weiß/Bunt im Wechsel'},
   {id:'swapfade',name:'Weiß/Bunt sanft'}
 ];
-$('effects').innerHTML=EFFECTS.map(e=>`<button class="ctl fx" data-fx="${e.id}" disabled>${e.name}</button>`).join('');
-
 const SLOTS=[{n:1,set:1,clr:2,on:'17:00',off:'23:00'},{n:2,set:3,clr:4,on:'06:30',off:'08:00'}];
 $('slots').innerHTML=SLOTS.map(s=>`
   <label>Zeitplan ${s.n}</label>
@@ -156,6 +154,9 @@ $('slots').innerHTML=SLOTS.map(s=>`
     <button class="ctl" data-sp="${s.n}" disabled>Speichern</button>
     <button class="ctl" data-spc="${s.n}" disabled>Löschen</button>
   </div>`).join('');
+$('effects').innerHTML=EFFECTS.map(e=>`<button class="ctl fx" data-fx="${e.id}" disabled>${e.name}</button>`).join('');
+
+
 
 function log(t){const l=$('log');l.textContent+=t+'\n';l.scrollTop=l.scrollHeight}
 function status(t,c){const s=$('status');s.textContent=t;s.className=c||''}
@@ -245,14 +246,14 @@ let t;const onCtl=()=>{labels();if(!tx)return save();clearTimeout(t);t=setTimeou
 $('slots').onclick=e=>{
   const b=e.target.closest('button');if(!b)return;
   const n=+(b.dataset.sp||b.dataset.spc), s=SLOTS[n-1];
-  if(b.dataset.spc){send([`SP${s.clr}00000000`]);return}
-  const hm=v=>v.replace(':','');
+  if(b.dataset.spc){$('spStatus').textContent='Lösche …';send([`SP${s.clr}00000000`]);return}
   if(!$('on'+n).value||!$('off'+n).value){$('spStatus').textContent='Bitte beide Uhrzeiten ausfüllen.';return}
+  const hm=v=>v.replace(':','');
   save();$('spStatus').textContent='Sende …';
-  send([timeCmd()]);
+  send(ptCommands());                       // gültige Lichteinstellung in der Box ablegen
+  send([timeCmd()]);                        // Uhr der Box stellen
   send([`SP${s.set}${hm($('on'+n).value)}${hm($('off'+n).value)}`]);
 };
-$('clock').onclick=()=>{$('spStatus').textContent='Sende …';send([timeCmd()])};
 $('sendRaw').onclick=()=>{const v=$('raw').value.replace(/\s+/g,'').toUpperCase();if(v)send([/^(PW|PT|SP|TM)/.test(v)?v:'PT'+v])};
 
 if(!navigator.bluetooth){$('support').hidden=false;$('connect').disabled=true;status('Bluetooth im Browser nicht verfügbar','err')}
